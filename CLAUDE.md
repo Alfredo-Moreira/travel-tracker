@@ -33,4 +33,4 @@ same way / different way / one way) → render a Google-Earth-style globe video 
 
 ## Skills in this repo
 
-`.claude/skills/` has step-by-step guides: `recap-video`, `add-metric`, `data-model`, `mobile-ui`, `deploy`.
+`.claude/skills/` has step-by-step guides: `recap-video`, `vehicle-styles`, `landing-page`, `add-metric`, `data-model`, `mobile-ui`, `deploy`.

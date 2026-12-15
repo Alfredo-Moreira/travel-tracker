@@ -1,12 +1,12 @@
 import "server-only";
 import { MongoClient, type Collection, type Db } from "mongodb";
-import type { SiteTotals, Trip, UserProfile, YearSettings } from "../types";
+import { DEFAULT_YEAR_SETTINGS, MODES, type ModeTotals, type SiteTotals, type Trip, type UserProfile, type YearSettings } from "../types";
 import type { Store, TotalsDelta, TripInput } from "./types";
 
 type UserDoc = Omit<UserProfile, "id"> & { _id: string; sub: string; createdAt: Date; lastLoginAt: Date };
 type TripDoc = Omit<Trip, "id"> & { _id: string; userId: string; createdAt: Date; updatedAt: Date };
 type YearDoc = YearSettings & { _id: string; userId: string };
-type TotalsDoc = { _id: "site"; travelers: number; trips: number; legs: number; km: number; videos: number; countries: string[] };
+type TotalsDoc = { _id: "site"; travelers: number; trips: number; legs: number; km: number; videos: number; countries: string[]; byMode?: Partial<ModeTotals> };
 
 // Reuse one client per serverless instance (and across dev hot reloads).
 const g = globalThis as unknown as { __ttMongo?: Promise<Db> };
@@ -126,7 +126,12 @@ export const mongoStore: Store = {
   },
   async getYearSettings(userId, year) {
     const d = await (await years()).findOne({ _id: `${userId}:${year}` });
-    return d ? { year, showTimeline: d.showTimeline, format: d.format } : { year, showTimeline: false, format: "portrait" };
+    return {
+      year,
+      showTimeline: d?.showTimeline ?? DEFAULT_YEAR_SETTINGS.showTimeline,
+      format: d?.format ?? DEFAULT_YEAR_SETTINGS.format,
+      vehicleStyle: d?.vehicleStyle ?? DEFAULT_YEAR_SETTINGS.vehicleStyle,
+    };
   },
   async setYearSettings(userId, s) {
     await (await years()).updateOne({ _id: `${userId}:${s.year}` }, { $set: { ...s, userId } }, { upsert: true });
@@ -136,13 +141,21 @@ export const mongoStore: Store = {
     return {
       travelers: d?.travelers ?? 0, trips: d?.trips ?? 0, legs: d?.legs ?? 0,
       km: d?.km ?? 0, videos: d?.videos ?? 0, countries: d?.countries?.length ?? 0,
+      byMode: Object.fromEntries(
+        MODES.map((m) => [m, { legs: d?.byMode?.[m]?.legs ?? 0, km: d?.byMode?.[m]?.km ?? 0 }]),
+      ) as ModeTotals,
     };
   },
   async bumpTotals(d: TotalsDelta) {
+    const modeInc: Record<string, number> = {};
+    for (const m of MODES) {
+      if (d.modes?.[m]?.legs) modeInc[`byMode.${m}.legs`] = d.modes[m]!.legs;
+      if (d.modes?.[m]?.km) modeInc[`byMode.${m}.km`] = d.modes[m]!.km;
+    }
     await (await totals()).updateOne(
       { _id: "site" },
       {
-        $inc: { travelers: d.travelers ?? 0, trips: d.trips ?? 0, legs: d.legs ?? 0, km: d.km ?? 0, videos: d.videos ?? 0 },
+        $inc: { travelers: d.travelers ?? 0, trips: d.trips ?? 0, legs: d.legs ?? 0, km: d.km ?? 0, videos: d.videos ?? 0, ...modeInc },
         $addToSet: { countries: { $each: d.countries ?? [] } },
       },
       { upsert: true },

@@ -12,6 +12,7 @@ const Event = z.discriminatedUnion("event", [
     status: z.enum(["success", "failed", "cancelled"]),
     format: z.enum(["portrait", "landscape"]),
     method: z.enum(["webcodecs", "mediarecorder"]),
+    vehicleStyle: z.enum(["realistic", "minimal", "classic"]).optional(),
     encodeSeconds: z.number().min(0).max(3600).optional(),
     videoSeconds: z.number().min(0).max(3600).optional(),
     legs: z.number().int().min(0).max(1000).optional(),
@@ -30,7 +31,7 @@ export const POST = instrumented("/api/telemetry", async (req: NextRequest) => {
       count("recapPreviews", 1, { format: e.format });
       break;
     case "recap_export":
-      count("recapExports", 1, { format: e.format, status: e.status, method: e.method });
+      count("recapExports", 1, { format: e.format, status: e.status, method: e.method, vehicle_style: e.vehicleStyle ?? "unknown" });
       if (e.status === "success") {
         if (e.encodeSeconds != null) observe("recapExportSeconds", e.encodeSeconds, { format: e.format, method: e.method });
         if (e.videoSeconds != null) observe("recapVideoSeconds", e.videoSeconds, { format: e.format });

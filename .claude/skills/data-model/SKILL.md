@@ -19,8 +19,8 @@ All persistence goes through the `Store` interface (`src/lib/store/types.ts`), i
 |---|---|---|
 | `users` | `_id` (uuid), `sub` (`google:<sub>`), email, name, image, `home: Place \| null`, `units: "mi" \| "km"` | unique index on `sub`; upserted in the Auth.js `jwt` callback |
 | `trips` | `_id`, `userId`, `year`, `position`, `date?`, `outbound: Leg[]`, `inbound: Leg[]`, `returnMode` | index `{userId, year, position}`; legs embed full `Place` snapshots |
-| `years` | `_id = "<userId>:<year>"`, `showTimeline`, `format` | defaults: timeline off, portrait |
-| `site_totals` | `_id = "site"`, travelers, trips, legs, km, videos, `countries: string[]` | public counters on the landing page |
+| `years` | `_id = "<userId>:<year>"`, `showTimeline`, `format`, `vehicleStyle` | defaults in `DEFAULT_YEAR_SETTINGS` (timeline off, portrait, realistic) |
+| `site_totals` | `_id = "site"`, travelers, trips, legs, km, videos, `countries: string[]`, `byMode.<mode>.{legs,km}` | public counters on the landing page (rotating ticker) |
 
 `Place = { id (GeoNames), name, country (ISO-2), admin, lat, lon }` — snapshot it; never look cities up again at render time.
 
@@ -28,7 +28,8 @@ All persistence goes through the `Store` interface (`src/lib/store/types.ts`), i
 
 - Every method takes the **session user's id** (from `requireUser()`); filter every query by `userId`.
 - Validate input with zod in the server action (`src/app/actions.ts`) before calling the store.
-- Keep `site_totals` consistent: actions call `bumpTotals` with **deltas** (create +, update new−old, delete −).
+- Keep `site_totals` consistent: actions call `bumpTotals` with **deltas** (create +, update new−old, delete −),
+  including per-mode `modes` deltas (`modeDelta()` in `actions.ts`).
   Countries is a set (`$addToSet`) and is never decremented.
 - Distances are not stored per trip; compute with `legKm()` / `yearStats()` so the detour factors stay in one place.
 - New field on an existing document → read it with a default in `toUser`/`toTrip` (old docs won't have it).

@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/dal";
 import { legKm } from "@/lib/geo";
 import { store } from "@/lib/store";
 import { count } from "@/lib/telemetry";
-import { MODES, tripLegs, type Trip } from "@/lib/types";
+import { emptyModeTotals, MODES, tripLegs, VEHICLE_STYLE_IDS, type Trip } from "@/lib/types";
 
 const PlaceZ = z.object({
   id: z.number().int(),
@@ -55,11 +55,24 @@ export async function setUnitsAction(units: "mi" | "km") {
 
 function tripTotals(t: Pick<Trip, "outbound" | "inbound">) {
   const legs = tripLegs(t);
+  const modes = emptyModeTotals();
+  for (const l of legs) {
+    modes[l.mode].legs += 1;
+    modes[l.mode].km += legKm(l);
+  }
   return {
     legs: legs.length,
     km: legs.reduce((s, l) => s + legKm(l), 0),
     countries: [...new Set(legs.flatMap((l) => [l.from.country, l.to.country]))],
+    modes,
   };
+}
+
+/** a − b per transport mode (for keeping site totals in step with edits and deletes). */
+function modeDelta(a: ReturnType<typeof tripTotals>["modes"], b?: ReturnType<typeof tripTotals>["modes"]) {
+  const out = emptyModeTotals();
+  for (const m of MODES) out[m] = { legs: a[m].legs - (b?.[m].legs ?? 0), km: a[m].km - (b?.[m].km ?? 0) };
+  return out;
 }
 
 export async function saveTripAction(raw: unknown, id?: string) {
@@ -73,13 +86,19 @@ export async function saveTripAction(raw: unknown, id?: string) {
 
   // Site-wide totals shown on the landing page.
   const now = tripTotals(saved);
-  const before = prev ? tripTotals(prev) : { legs: 0, km: 0 };
-  await s.bumpTotals({ trips: prev ? 0 : 1, legs: now.legs - before.legs, km: now.km - before.km, countries: now.countries });
+  const before = prev ? tripTotals(prev) : null;
+  await s.bumpTotals({
+    trips: prev ? 0 : 1,
+    legs: now.legs - (before?.legs ?? 0),
+    km: now.km - (before?.km ?? 0),
+    countries: now.countries,
+    modes: modeDelta(now.modes, before?.modes),
+  });
 
   // Metrics
   count("tripsSaved", 1, { kind: prev ? "update" : "create", return_mode: saved.returnMode });
   for (const l of tripLegs(saved)) count("legs", 1, { mode: l.mode });
-  count("distanceKm", Math.max(0, now.km - before.km));
+  count("distanceKm", Math.max(0, now.km - (before?.km ?? 0)));
 
   revalidatePath(`/y/${saved.year}`);
   if (prev && prev.year !== saved.year) revalidatePath(`/y/${prev.year}`);
@@ -91,7 +110,7 @@ export async function deleteTripAction(id: string) {
   const t = await store().deleteTrip(user.id, z.string().uuid().parse(id));
   if (t) {
     const tt = tripTotals(t);
-    await store().bumpTotals({ trips: -1, legs: -tt.legs, km: -tt.km });
+    await store().bumpTotals({ trips: -1, legs: -tt.legs, km: -tt.km, modes: modeDelta(emptyModeTotals(), tt.modes) });
     count("tripsDeleted", 1);
     revalidatePath(`/y/${t.year}`);
   }
@@ -106,7 +125,12 @@ export async function moveTripAction(id: string, dir: -1 | 1) {
 export async function setYearSettingsAction(raw: unknown) {
   const user = await requireUser();
   const s = z
-    .object({ year: z.number().int(), showTimeline: z.boolean(), format: z.enum(["portrait", "landscape"]) })
+    .object({
+      year: z.number().int(),
+      showTimeline: z.boolean(),
+      format: z.enum(["portrait", "landscape"]),
+      vehicleStyle: z.enum(VEHICLE_STYLE_IDS),
+    })
     .parse(raw);
   await store().setYearSettings(user.id, s);
   revalidatePath(`/y/${s.year}`, "layout");

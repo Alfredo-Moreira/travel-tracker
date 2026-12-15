@@ -1,6 +1,4 @@
 /** 2D overlay primitives drawn on top of the WebGL globe (vehicles, pins, labels, cards). */
-import { MODE_META } from "../geo";
-import type { Mode } from "../types";
 import { backOut } from "./math";
 
 export type Fonts = { display: string; body: string };
@@ -63,73 +61,6 @@ export function glowLine(ctx: C, runs: [number, number][][], color: string, widt
     ctx.stroke();
   }
   ctx.restore();
-}
-
-// ------------------------------------------------------------------ vehicles (top-down, pointing +x)
-
-export function vehicle(ctx: C, mode: Mode, x: number, y: number, angle: number, size: number, opts: { shadow?: boolean } = {}) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  const s = size / 30;
-  ctx.scale(s, s);
-  const col = MODE_META[mode].color;
-  if (opts.shadow) {
-    ctx.globalAlpha = 0.33;
-    ctx.fillStyle = "#000";
-    planePath(ctx);
-    ctx.fill();
-    ctx.restore();
-    return;
-  }
-  if (mode !== "plane") {
-    ctx.globalAlpha = 0.28;
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-  if (mode === "plane") {
-    planePath(ctx);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(0,0,0,.45)";
-    ctx.stroke();
-    ctx.fillStyle = "#fff";
-    ctx.fill();
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.moveTo(-13.5, 0); ctx.lineTo(-15.5, -7); ctx.lineTo(-13, -7); ctx.lineTo(-11, -1); ctx.closePath();
-    ctx.moveTo(-13.5, 0); ctx.lineTo(-15.5, 7); ctx.lineTo(-13, 7); ctx.lineTo(-11, 1); ctx.closePath();
-    ctx.fill();
-  } else if (mode === "car") {
-    ctx.fillStyle = "rgba(0,0,0,.5)"; roundRect(ctx, -15, -8, 31, 18, 6); ctx.fill();
-    ctx.fillStyle = "#f2404d"; roundRect(ctx, -15, -9, 30, 18, 6); ctx.fill();
-    ctx.fillStyle = "#1e2840"; roundRect(ctx, 2, -7, 7, 14, 2.5); ctx.fill(); roundRect(ctx, -11, -6.5, 5, 13, 2); ctx.fill();
-    ctx.fillStyle = "#d92636"; roundRect(ctx, -5, -7, 6, 14, 2); ctx.fill();
-    ctx.fillStyle = "#fff8d0"; ctx.beginPath(); ctx.arc(14, -6, 1.8, 0, 7); ctx.arc(14, 6, 1.8, 0, 7); ctx.fill();
-  } else if (mode === "train") {
-    ctx.fillStyle = "rgba(0,0,0,.5)"; roundRect(ctx, -22, -6, 45, 13, 5); ctx.fill();
-    ctx.fillStyle = "#f4f1ff"; roundRect(ctx, -22, -7, 44, 14, 5); ctx.fill();
-    ctx.fillStyle = col; ctx.fillRect(-22, -2, 44, 4);
-    ctx.fillStyle = "#1e2840"; roundRect(ctx, 13, -5, 6, 10, 2); ctx.fill();
-    ctx.fillStyle = "rgba(30,40,64,.5)"; ctx.fillRect(-1, -7, 1.5, 14); ctx.fillRect(-12, -7, 1.5, 14);
-  } else {
-    ctx.fillStyle = "rgba(255,255,255,.35)";
-    ctx.beginPath(); ctx.moveTo(-16, -6); ctx.lineTo(-30, -11); ctx.lineTo(-30, 11); ctx.lineTo(-16, 6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.beginPath(); ctx.moveTo(18, 0); ctx.quadraticCurveTo(10, -8, -16, -8); ctx.lineTo(-16, 8); ctx.quadraticCurveTo(10, 8, 18, 0); ctx.fill();
-    ctx.fillStyle = col; roundRect(ctx, -10, -4.5, 14, 9, 2.5); ctx.fill();
-  }
-  ctx.restore();
-}
-
-function planePath(ctx: C) {
-  const pts = [[15, 0], [12, -1.8], [3, -2.2], [-3, -13], [-6.5, -13], [-2.5, -2.2], [-10, -2], [-13, -7], [-15.5, -7], [-13.5, 0], [-15.5, 7], [-13, 7], [-10, 2], [-2.5, 2.2], [-6.5, 13], [-3, 13], [3, 2.2], [12, 1.8]];
-  ctx.beginPath();
-  ctx.moveTo(pts[0][0], pts[0][1]);
-  for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]);
-  ctx.closePath();
 }
 
 // ------------------------------------------------------------------ pins

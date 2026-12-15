@@ -6,7 +6,8 @@ import { inter, poppins } from "@/app/fonts";
 import { RecapEngine } from "@/lib/recap/engine";
 import { exportVideo, type ExportResult } from "@/lib/recap/export";
 import { buildPlan } from "@/lib/recap/plan";
-import type { Place, Trip, Units, VideoFormat, YearSettings } from "@/lib/types";
+import { drawVehicle, VEHICLE_STYLES } from "@/lib/recap/vehicles";
+import type { Mode, Place, Trip, Units, VehicleStyle, VideoFormat, YearSettings } from "@/lib/types";
 import { CalendarIcon, DownloadIcon, PlayIcon, ShareIcon } from "./icons";
 
 const track = (body: Record<string, unknown>) =>
@@ -17,6 +18,7 @@ type Phase = "loading" | "ready" | "playing" | "exporting" | "done" | "error";
 export function RecapStudio({ year, trips, home, units, settings }: { year: number; trips: Trip[]; home: Place; units: Units; settings: YearSettings }) {
   const [format, setFormat] = useState<VideoFormat>(settings.format);
   const [showTimeline, setShowTimeline] = useState(settings.showTimeline);
+  const [vehicleStyle, setVehicleStyle] = useState<VehicleStyle>(settings.vehicleStyle);
   const [phase, setPhase] = useState<Phase>("loading");
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<(ExportResult & { url: string }) | null>(null);
@@ -34,7 +36,7 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
   useEffect(() => {
     let cancelled = false;
     const engine = new RecapEngine(plan, {
-      format, units,
+      format, units, vehicleStyle,
       fonts: { display: poppins.style.fontFamily, body: inter.style.fontFamily },
     });
     engine.canvas.className = "h-full w-full object-contain";
@@ -45,7 +47,7 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
         engineRef.current = engine;
         if (process.env.NODE_ENV !== "production") (window as unknown as { __recap?: RecapEngine }).__recap = engine;
         hostRef.current?.replaceChildren(engine.canvas);
-        engine.renderFrame(Math.min(plan.duration * 0.42, 12));
+        engine.renderFrame(previewTime(plan));
         setPhase("ready");
       })
       .catch((e) => {
@@ -63,6 +65,7 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
       engine.dispose();
       engineRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- style changes are applied in place (pickStyle)
   }, [plan, format, units]);
 
   const saveSettings = (next: Partial<YearSettings>) => {
@@ -72,7 +75,19 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
       if (r) URL.revokeObjectURL(r.url);
       return null;
     });
-    startSave(() => setYearSettingsAction({ year, showTimeline, format, ...next }));
+    startSave(() => setYearSettingsAction({ year, showTimeline, format, vehicleStyle, ...next }));
+  };
+
+  // Changing the look doesn't need a new engine: redraw the current preview frame.
+  const pickStyle = (v: VehicleStyle) => {
+    if (v === vehicleStyle) return;
+    setVehicleStyle(v);
+    const engine = engineRef.current;
+    if (engine) {
+      engine.setVehicleStyle(v);
+      if (phase !== "playing") engine.renderFrame(previewTime(plan));
+    }
+    startSave(() => setYearSettingsAction({ year, showTimeline, format, vehicleStyle: v }));
   };
 
   const play = useCallback(() => {
@@ -105,10 +120,10 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
       method = r.method;
       setResult({ ...r, url: URL.createObjectURL(r.blob) });
       setPhase("done");
-      track({ event: "recap_export", status: "success", format, method: r.method, encodeSeconds: r.seconds, videoSeconds: engine.duration, legs: plan.legs.length });
+      track({ event: "recap_export", status: "success", format, method: r.method, vehicleStyle, encodeSeconds: r.seconds, videoSeconds: engine.duration, legs: plan.legs.length });
     } catch (e) {
       const cancelled = (e as Error).name === "AbortError";
-      track({ event: "recap_export", status: cancelled ? "cancelled" : "failed", format, method });
+      track({ event: "recap_export", status: cancelled ? "cancelled" : "failed", format, method, vehicleStyle });
       if (!cancelled) {
         console.error(e);
         setError("Export failed on this device. Try again, or switch to Chrome on desktop.");
@@ -176,6 +191,26 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
         <span className="relative h-7 w-12 rounded-full bg-ink-3 transition peer-checked:bg-amber peer-disabled:opacity-40 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
       </label>
 
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold text-fog">Vehicle look</legend>
+        <div role="radiogroup" className="grid grid-cols-3 gap-2">
+          {VEHICLE_STYLES.map((v) => (
+            <button
+              key={v.id}
+              role="radio"
+              aria-checked={vehicleStyle === v.id}
+              disabled={phase === "exporting"}
+              onClick={() => pickStyle(v.id)}
+              className={`flex flex-col items-center gap-1 rounded-2xl border p-2 pb-3 ${vehicleStyle === v.id ? "border-amber bg-amber/10" : "border-line bg-ink"}`}
+            >
+              <StylePreview style={v.id} />
+              <span className={`text-sm font-semibold ${vehicleStyle === v.id ? "text-white" : "text-fog"}`}>{v.label}</span>
+              <span className="text-[10px] leading-tight text-mist">{v.hint}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
       {/* preview */}
       <div
         className={`relative mx-auto overflow-hidden rounded-[1.5rem] border border-line bg-black ${phase === "done" ? "hidden" : ""} ${format === "portrait" ? "aspect-[9/16] w-full max-w-[340px]" : "aspect-video w-full"}`}
@@ -227,7 +262,7 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
           </div>
           <button
             onClick={() => {
-              engineRef.current?.renderFrame(Math.min(plan.duration * 0.42, 12));
+              engineRef.current?.renderFrame(previewTime(plan));
               setPhase("ready");
             }}
             className="w-full text-sm text-mist underline underline-offset-4">
@@ -252,4 +287,34 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
       </p>
     </div>
   );
+}
+
+/** A frame about 40% in: usually mid-flight, so the vehicle style is visible. */
+function previewTime(plan: ReturnType<typeof buildPlan>) {
+  const flight = plan.legs.find((l) => l.leg.mode === "plane") ?? plan.legs[0];
+  return flight ? flight.t0 + (flight.t1 - flight.t0) * 0.42 : Math.min(plan.duration * 0.42, 12);
+}
+
+const PREVIEW_MODES: Mode[] = ["plane", "car", "train", "boat"];
+function StylePreview({ style }: { style: VehicleStyle }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = 104 * dpr;
+    c.height = 64 * dpr;
+    const ctx = c.getContext("2d")!;
+    ctx.scale(dpr, dpr);
+    const g = ctx.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, "#1d4f7a");
+    g.addColorStop(1, "#2f5d3a");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 104, 64);
+    PREVIEW_MODES.forEach((m, i) => {
+      const x = i % 2 === 0 ? 27 : 77, y = i < 2 ? 18 : 46;
+      drawVehicle(ctx, style, m, x, y, -0.35, m === "plane" ? 34 : 26);
+    });
+  }, [style]);
+  return <canvas ref={ref} className="h-16 w-[104px] rounded-xl" aria-hidden />;
 }

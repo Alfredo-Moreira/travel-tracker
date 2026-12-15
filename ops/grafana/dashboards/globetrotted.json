@@ -563,7 +563,7 @@
       "gridPos": {
         "x": 8,
         "y": 22,
-        "w": 8,
+        "w": 4,
         "h": 8
       },
       "targets": [
@@ -1004,6 +1004,51 @@
         "colorMode": "value",
         "graphMode": "none",
         "textMode": "value"
+      }
+    },
+    {
+      "id": 26,
+      "title": "Exports by vehicle look",
+      "type": "piechart",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 4,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (vehicle_style) (increase(globetrotted_recap_exports{status=\"success\"}[$__range]))",
+          "legendFormat": "{{vehicle_style}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
       }
     }
   ],

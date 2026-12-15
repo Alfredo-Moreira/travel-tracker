@@ -55,7 +55,7 @@ Use just the `otel-collector` service, add `otel-collector:8889` to your Prometh
 | `globetrotted_cities_searches` | `has_results` |
 | `globetrotted_cities_search_duration` (ms histogram) | |
 | `globetrotted_recap_previews` | `format` |
-| `globetrotted_recap_exports` | `status` (success/failed/cancelled), `format`, `method` (webcodecs/mediarecorder) |
+| `globetrotted_recap_exports` | `status` (success/failed/cancelled), `format`, `method` (webcodecs/mediarecorder), `vehicle_style` (realistic/minimal/classic) |
 | `globetrotted_recap_export_duration` (s histogram) | `format`, `method` |
 | `globetrotted_recap_video_length` (s histogram) | `format` |
 | `globetrotted_client_errors` | `area` |

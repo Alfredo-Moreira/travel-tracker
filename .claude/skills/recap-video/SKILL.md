@@ -16,7 +16,8 @@ The video is rendered **in the browser** and must be **deterministic** (same tri
    the running distance. **Pure and unit-tested** (`tests/core.test.ts`).
 2. `src/lib/recap/engine.ts` — `RecapEngine` draws one frame: three.js globe (custom shader: texture × sun ×
    limb haze), atmosphere shell, stars → copied into a 2D canvas → overlays from `draw.ts` (routes with glow, pins with
-   city labels, vehicles, HUD cards, stats). Portrait 1080×1920 (vfov 40°), landscape 1920×1080 (vfov 30°), with a view
+   city labels, vehicles, HUD cards, stats). Vehicle artwork and effects: see the `vehicle-styles` skill.
+   Options: `vehicleStyle`, `scale` (render resolution; the landing demo uses 0.5), `setPlan()` to swap plans. Portrait 1080×1920 (vfov 40°), landscape 1920×1080 (vfov 30°), with a view
    offset that keeps the subject clear of the cards.
 3. `src/lib/recap/export.ts` — renders frame-by-frame at 30 fps into WebCodecs H.264 + `mp4-muxer`; falls back to
    real-time `MediaRecorder` capture. Reports to `/api/telemetry`.
@@ -27,7 +28,7 @@ World frame matches three.js sphere UVs: `v3(lat, lon) = [cos φ cos λ, sin φ,
 ## Common changes
 
 - **New transport mode**: add it to `MODES` + `MODE_META` (`src/lib/types.ts`, `src/lib/geo.ts`), a detour factor in
-  `DETOUR`, an icon in `components/icons.tsx`, a top-down vehicle in `draw.ts#vehicle`, a line style in
+  `DETOUR`, an icon in `components/icons.tsx`, artwork for every look in `vehicles.ts` (+ `SIZE` row), a line style in
   `engine.ts` (routes section), and the zod enum is derived from `MODES` automatically.
 - **Pacing**: leg duration formula and `arrive` holds in `buildPlan`; keep tests green (duration bounds).
 - **Camera**: `frameState` → the `leg` case (short hops keep both ends framed; long legs climb to `peak` mid-way).

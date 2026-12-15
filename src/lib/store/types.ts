@@ -1,4 +1,4 @@
-import type { Leg, Place, ReturnMode, SiteTotals, Trip, Units, UserProfile, YearSettings } from "../types";
+import type { Leg, Mode, Place, ReturnMode, SiteTotals, Trip, Units, UserProfile, YearSettings } from "../types";
 
 export type TripInput = {
   year: number;
@@ -16,6 +16,7 @@ export type TotalsDelta = {
   km?: number;
   videos?: number;
   countries?: string[]; // added to the set of countries ever logged
+  modes?: Partial<Record<Mode, { legs: number; km: number }>>;
 };
 
 export interface Store {

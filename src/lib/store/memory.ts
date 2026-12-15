@@ -1,4 +1,4 @@
-import type { SiteTotals, Trip, UserProfile, YearSettings } from "../types";
+import { DEFAULT_YEAR_SETTINGS, emptyModeTotals, MODES, type SiteTotals, type Trip, type UserProfile, type YearSettings } from "../types";
 import type { Store, TotalsDelta, TripInput } from "./types";
 
 /** In-process store for local development without MongoDB. Data resets when the server restarts. */
@@ -14,7 +14,7 @@ const db: DB = (g.__ttMemDB ??= {
   users: new Map(),
   trips: new Map(),
   years: new Map(),
-  totals: { travelers: 0, trips: 0, legs: 0, km: 0, videos: 0, countries: new Set() },
+  totals: { travelers: 0, trips: 0, legs: 0, km: 0, videos: 0, countries: new Set(), byMode: emptyModeTotals() },
 });
 
 const strip = <T extends object>(o: T & { userId?: string; sub?: string }) => {
@@ -94,14 +94,14 @@ export const memoryStore: Store = {
     [list[i].position, list[j].position] = [list[j].position, list[i].position];
   },
   async getYearSettings(userId, year) {
-    return db.years.get(`${userId}:${year}`) ?? { year, showTimeline: false, format: "portrait" };
+    return { year, ...DEFAULT_YEAR_SETTINGS, ...db.years.get(`${userId}:${year}`) };
   },
   async setYearSettings(userId, s) {
     db.years.set(`${userId}:${s.year}`, { ...s });
   },
   async getTotals() {
     const t = db.totals;
-    return { travelers: t.travelers, trips: t.trips, legs: t.legs, km: t.km, videos: t.videos, countries: t.countries.size };
+    return { travelers: t.travelers, trips: t.trips, legs: t.legs, km: t.km, videos: t.videos, countries: t.countries.size, byMode: structuredClone(t.byMode) };
   },
   async bumpTotals(d: TotalsDelta) {
     const t = db.totals;
@@ -111,5 +111,9 @@ export const memoryStore: Store = {
     t.km += d.km ?? 0;
     t.videos += d.videos ?? 0;
     for (const c of d.countries ?? []) t.countries.add(c);
+    for (const m of MODES) {
+      t.byMode[m].legs += d.modes?.[m]?.legs ?? 0;
+      t.byMode[m].km += d.modes?.[m]?.km ?? 0;
+    }
   },
 };

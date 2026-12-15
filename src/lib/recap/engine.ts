@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { countryName, formatDistance, MODE_META, placeSubLabel, samePlace } from "../geo";
-import type { Units, VideoFormat } from "../types";
-import { card, glowLine, pin, text, vehicle, type Fonts } from "./draw";
+import type { Units, VehicleStyle, VideoFormat } from "../types";
+import { card, glowLine, pin, text, type Fonts } from "./draw";
 import { clamp, cross, dot, mulberry32, norm, scale, smooth, sub, v3, type V3 } from "./math";
-import { frameState, pointAt, type Plan } from "./plan";
+import { frameState, pointAt, type Plan, type PlannedLeg } from "./plan";
+import { drawVehicle, planeShadow, trainCar } from "./vehicles";
 
 export const SIZES: Record<VideoFormat, { w: number; h: number; vfov: number }> = {
   portrait: { w: 1080, h: 1920, vfov: 40 },
@@ -41,7 +42,15 @@ const ATMO_FRAG = /* glsl */ `
     gl_FragColor = vec4(vec3(0.35, 0.66, 1.0) * g, g);
   }`;
 
-export type EngineOptions = { format: VideoFormat; units: Units; fonts: Fonts; textureUrl?: string };
+export type EngineOptions = {
+  format: VideoFormat;
+  units: Units;
+  fonts: Fonts;
+  vehicleStyle?: VehicleStyle;
+  /** Render-resolution factor (1 = full 1080p export). The landing-page demo uses ~0.5. */
+  scale?: number;
+  textureUrl?: string;
+};
 
 export class RecapEngine {
   readonly W: number;
@@ -59,7 +68,9 @@ export class RecapEngine {
   constructor(plan: Plan, opts: EngineOptions) {
     this.plan = plan;
     this.opts = opts;
-    const { w, h, vfov } = SIZES[opts.format];
+    const base = SIZES[opts.format];
+    const sc = opts.scale ?? 1;
+    const w = Math.round(base.w * sc), h = Math.round(base.h * sc), vfov = base.vfov;
     this.W = w;
     this.H = h;
     this.canvas = document.createElement("canvas");
@@ -104,6 +115,15 @@ export class RecapEngine {
 
   get duration() {
     return this.plan.duration;
+  }
+
+  /** Swap in another plan without reloading textures (used by the landing-page demo loop). */
+  setPlan(plan: Plan) {
+    this.plan = plan;
+  }
+
+  setVehicleStyle(style: VehicleStyle) {
+    this.opts = { ...this.opts, vehicleStyle: style };
   }
 
   async load() {
@@ -232,23 +252,124 @@ export class RecapEngine {
     }
 
     // ---- moving vehicle
-    if (fs.activeLeg) {
-      const { pl, u } = fs.activeLeg;
-      const p = pointAt(pl.path, u);
-      const a = project(pointAt(pl.path, Math.max(0, u - 0.01)));
-      const b = project(pointAt(pl.path, Math.min(1, u + 0.01)));
-      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      const [x, y, vis] = project(p);
-      if (pl.leg.mode === "plane") {
-        const [gx, gy, gv] = project(pointAt(pl.ground, u));
-        if (gv) vehicle(ctx, "plane", gx, gy, ang, 54 * s, { shadow: true });
-        if (vis) vehicle(ctx, "plane", x, y, ang, 76 * s);
-      } else if (vis) {
-        vehicle(ctx, pl.leg.mode, x, y, ang, 54 * s);
-      }
-    }
+    if (fs.activeLeg) this.drawMoving(fs.activeLeg.pl, fs.activeLeg.u, project, s);
 
     this.drawHud(t, fs, k, s);
+  }
+
+  private drawMoving(pl: PlannedLeg, u: number, project: (p: V3) => [number, number, boolean], s: number) {
+    const { ctx } = this;
+    const style = this.opts.vehicleStyle ?? "realistic";
+    const mode = pl.leg.mode;
+    // on-screen length of each vehicle, per look (× s = 1080p scale)
+    const SIZE = {
+      realistic: { plane: 88, car: 66, train: 62, boat: 80 },
+      minimal: { plane: 72, car: 72, train: 72, boat: 72 },
+      classic: { plane: 76, car: 54, train: 54, boat: 54 },
+    }[style][mode] * s;
+    const a = project(pointAt(pl.path, Math.max(0, u - 0.01)));
+    const b = project(pointAt(pl.path, Math.min(1, u + 0.01)));
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const [x, y, vis] = project(pointAt(pl.path, u));
+
+    // trail behind the vehicle, in screen space (newest point first)
+    const trail = (span: number, n = 24) => {
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= n; i++) {
+        const q = project(pointAt(pl.path, Math.max(0, u - (span * i) / n)));
+        if (!q[2]) break;
+        pts.push([q[0], q[1]]);
+      }
+      return pts;
+    };
+
+    if (mode === "plane") {
+      const [gx, gy, gv] = project(pointAt(pl.ground, u));
+      if (gv) planeShadow(ctx, gx, gy, ang, 54 * s);
+      if (style === "realistic") {
+        // two fading contrails from the engines
+        const pts = trail(0.08);
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.lineCap = "round";
+          for (let i = 1; i < pts.length; i++) {
+            const f = 1 - i / pts.length;
+            const nx = -Math.sin(ang) * side * 8 * s * (1 + (1 - f) * 0.6);
+            const ny = Math.cos(ang) * side * 8 * s * (1 + (1 - f) * 0.6);
+            ctx.strokeStyle = `rgba(255,255,255,${0.75 * f * f})`;
+            ctx.lineWidth = (3 + (1 - f) * 7) * s;
+            ctx.beginPath();
+            ctx.moveTo(pts[i - 1][0] + nx, pts[i - 1][1] + ny);
+            ctx.lineTo(pts[i][0] + nx, pts[i][1] + ny);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+      if (vis) drawVehicle(ctx, style, "plane", x, y, ang, SIZE);
+      return;
+    }
+    if (!vis) return;
+
+    if (mode === "boat" && style === "realistic") {
+      // foam along the route + a V-shaped wake from the stern
+      const pts = trail(0.12);
+      ctx.save();
+      ctx.lineCap = "round";
+      for (let i = 1; i < pts.length; i++) {
+        const f = 1 - i / pts.length;
+        ctx.strokeStyle = `rgba(235,250,255,${0.45 * f})`;
+        ctx.lineWidth = (5 + (1 - f) * 10) * s;
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1][0], pts[i - 1][1]);
+        ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+      }
+      const sx = x - Math.cos(ang) * SIZE * 0.45, sy = y - Math.sin(ang) * SIZE * 0.45;
+      for (const side of [-1, 1]) {
+        const wa = ang + Math.PI + side * 0.38;
+        const g = ctx.createLinearGradient(sx, sy, sx + Math.cos(wa) * SIZE * 1.4, sy + Math.sin(wa) * SIZE * 1.4);
+        g.addColorStop(0, "rgba(255,255,255,.75)");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 2.5 * s;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.cos(wa) * SIZE * 1.4, sy + Math.sin(wa) * SIZE * 1.4);
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawVehicle(ctx, style, "boat", x, y, ang, SIZE);
+      return;
+    }
+
+    if (mode === "train" && style === "realistic") {
+      // locomotive + two cars that follow the track around curves
+      const carLen = SIZE;
+      const pts = trail(Math.min(u, 0.4), 160);
+      const at = (d: number): [number, number, number] | null => {
+        let acc = 0;
+        for (let i = 1; i < pts.length; i++) {
+          const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+          if (acc + seg >= d) {
+            const r = (d - acc) / (seg || 1);
+            const px = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * r;
+            const py = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * r;
+            return [px, py, Math.atan2(pts[i - 1][1] - pts[i][1], pts[i - 1][0] - pts[i][0])];
+          }
+          acc += seg;
+        }
+        return null;
+      };
+      for (let k = 2; k >= 1; k--) {
+        const c = at(carLen * k + 2 * s * k);
+        if (c) trainCar(ctx, c[0], c[1], c[2], carLen * 0.98, false);
+      }
+      trainCar(ctx, x, y, ang, carLen, true);
+      return;
+    }
+
+    drawVehicle(ctx, style, mode, x, y, ang, SIZE);
   }
 
   // ------------------------------------------------------------------ HUD / cards
@@ -363,7 +484,7 @@ export class RecapEngine {
         ctx.fillStyle = MODE_META[m].color;
         ctx.beginPath(); ctx.roundRect(x0, by + 380 * s, chipW, 56 * s, 28 * s); ctx.fill();
         ctx.restore();
-        vehicle(ctx, m, x0 + 34 * s, by + 408 * s, m === "plane" ? -Math.PI / 2 : 0, (m === "plane" ? 34 : 26) * s);
+        drawVehicle(ctx, "minimal", m, x0 + 34 * s, by + 408 * s, -Math.PI / 2, 40 * s);
         text(ctx, `${n} ${lbl}${n === 1 ? "" : "s"}`, x0 + 62 * s, by + 417 * s, { size: 24 * s, font: F.body, alpha: u, color: "#ffffff" });
         x0 += chipW + gap;
       }

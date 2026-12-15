@@ -72,3 +72,18 @@ test("long years are compressed to stay postable", () => {
   const plan = buildPlan({ year: 2026, trips, home: cheyenne, showTimeline: false });
   assert.ok(plan.duration < 180, String(plan.duration)); // Instagram Reels limit
 });
+
+test("landing demo trips build finite, short plans", async () => {
+  const { DEMOS, pickDemo } = await import("../src/lib/recap/demo-trips");
+  assert.equal(DEMOS.length, 3);
+  for (const d of DEMOS) {
+    const plan = buildPlan({ year: 2026, trips: d.trips, home: d.home, showTimeline: false });
+    assert.ok(plan.duration > 10 && plan.duration < 45, `${d.id} ${plan.duration}`);
+    for (let t = 0; t <= plan.duration; t += 0.25) assert.ok(Number.isFinite(frameState(plan, t).cam.h));
+    // every trip ends back home
+    const last = d.trips.at(-1)!;
+    const end = [...last.outbound, ...last.inbound].at(-1)!.to;
+    assert.equal(end.id, d.home.id);
+  }
+  assert.notEqual(pickDemo("europe").id, "europe");
+});
