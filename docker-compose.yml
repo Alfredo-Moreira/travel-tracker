@@ -12,6 +12,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.dev
+    # Always (re)build on `up` so the image never lags behind the code (layers are cached, so it's quick).
+    pull_policy: build
     ports:
       - "3000:3000"
     env_file:
