@@ -21,18 +21,23 @@ Google-Earth-style globe video of your year for Instagram Reels and TikTok.
 | Data | MongoDB Atlas (`users`, `trips`, `years`, `site_totals`); in-memory store for local dev |
 | Cities | ~70k GeoNames cities (pop ≥ 3k + capitals) bundled in `src/data/cities.json`, searched server-side |
 | Video | three.js globe (NASA Blue Marble + Natural Earth relief), 2D canvas overlays, WebCodecs + `mp4-muxer` (MediaRecorder fallback) |
-| Metrics | `@opentelemetry/sdk-metrics` OTLP/HTTP push, flushed after each request with `after()` |
+| Metrics | `@opentelemetry/sdk-metrics` OTLP/HTTP push in production (flushed with `after()`); printed to the console in development |
 
-## Run locally
+## Run locally (Docker)
 
 ```bash
-npm install
-cp .env.example .env.local          # AUTH_SECRET is the only thing you need for the demo
-npm run dev:demo                    # http://localhost:3000 → "Try the local demo account"
+docker compose up --build        # first run installs deps in the image (~1–2 min)
+open http://localhost:3000       # → "Try the local demo account"
 ```
 
-Without `MONGODB_URI` the app uses an in-memory store (resets on restart). With Google credentials set,
-the Google button works locally too.
+- **app** — Next.js dev server with hot reload (your folder is mounted), demo sign-in on, metrics printed to the
+  console as `[metric] globetrotted.trips.saved +1 kind=create …` (`docker compose logs -f app`).
+- **mongo** — MongoDB 8 on `localhost:27017` (open it in Compass); data persists in the `mongo_data` volume.
+- Real Google sign-in locally: put `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` in `.env.local` and add
+  `http://localhost:3000/api/auth/callback/google` to the OAuth client.
+- After changing `package.json`: `docker compose up --build` (or `docker compose down -v` to reset everything, data included).
+
+Without Docker: `npm install && cp .env.example .env.local && npm run dev:demo` (in-memory store when `MONGODB_URI` is empty).
 
 ```bash
 npm run typecheck && npm run lint && npm test && npm run build

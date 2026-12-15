@@ -11,7 +11,11 @@ import { after } from "next/server";
  * Configure with the standard OTel env vars:
  *   OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example.com      (the exporter appends /v1/metrics)
  *   OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer <token>   (or CF-Access-Client-Id=...,CF-Access-Client-Secret=...)
- * When no endpoint is set, metrics are recorded into a no-op provider.
+ *
+ * Where metrics go (TELEMETRY_EXPORTER overrides):
+ *   - development (next dev, docker compose): "console" — every recording is logged as `[metric] ...`
+ *   - production with an endpoint:           "otlp"
+ *   - production without an endpoint:        "off"
  *
  * Vercel freezes functions between requests, so every recording schedules a flush with `after()`.
  * Each serverless instance reports its own cumulative series (labelled by service.instance.id);
@@ -41,10 +45,31 @@ type Instruments = {
 
 const g = globalThis as unknown as { __ttMetrics?: Instruments };
 
+type Exporter = "console" | "otlp" | "off";
+export function telemetryExporter(): Exporter {
+  const forced = process.env.TELEMETRY_EXPORTER as Exporter | undefined;
+  if (forced === "console" || forced === "otlp" || forced === "off") return forced;
+  if (process.env.NODE_ENV !== "production") return "console";
+  return process.env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT ? "otlp" : "off";
+}
+
+/** Instruments that print each recording, for local development. */
+function consoleMeter() {
+  const fmt = (a?: Attributes) =>
+    a && Object.keys(a).length ? " " + Object.entries(a).map(([k, v]) => `${k}=${v}`).join(" ") : "";
+  const num = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
+  return {
+    createCounter: (name: string, o?: { unit?: string }) =>
+      ({ add: (v: number, a?: Attributes) => console.log(`[metric] ${name} +${num(v)}${o?.unit ? " " + o.unit : ""}${fmt(a)}`) }) as unknown as Counter,
+    createHistogram: (name: string, o?: { unit?: string }) =>
+      ({ record: (v: number, a?: Attributes) => console.log(`[metric] ${name} = ${num(v)}${o?.unit ? " " + o.unit : ""}${fmt(a)}`) }) as unknown as Histogram,
+  };
+}
+
 function init(): Instruments {
-  const endpoint = process.env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+  const exporter = telemetryExporter();
   let provider: MeterProvider | null = null;
-  if (endpoint) {
+  if (exporter === "otlp") {
     provider = new MeterProvider({
       resource: resourceFromAttributes({
         "service.name": process.env.OTEL_SERVICE_NAME || "globetrotted-web",
@@ -60,7 +85,7 @@ function init(): Instruments {
       ],
     });
   }
-  const meter = (provider ?? metrics.getMeterProvider()).getMeter(PREFIX);
+  const meter = exporter === "console" ? consoleMeter() : (provider ?? metrics.getMeterProvider()).getMeter(PREFIX);
   const c = (name: string, description: string, unit?: string) =>
     meter.createCounter(`${PREFIX}.${name}`, { description, unit });
   const h = (name: string, description: string, unit: string, boundaries: number[]) =>

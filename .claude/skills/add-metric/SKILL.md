@@ -26,9 +26,12 @@ Metrics go app → OTLP/HTTP → collector on the NAS (Cloudflare Tunnel) → Pr
 
 ## Test locally
 
+In development every recording is printed: `docker compose logs -f app | grep '\[metric\]'`.
+To test the real OTLP path instead:
+
 Run a throwaway OTLP sink or the real collector (`cd ops && docker compose up otel-collector`), then:
 
 ```bash
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 OTEL_EXPORTER_OTLP_HEADERS="authorization=Bearer <token>" npm run dev:demo
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 OTEL_EXPORTER_OTLP_HEADERS="authorization=Bearer <token>" TELEMETRY_EXPORTER=otlp npm run dev:demo
 curl -s localhost:8889/metrics | grep globetrotted_
 ```
