@@ -1,5 +1,8 @@
-# Local development: `docker compose up` → http://localhost:3000
-# - app:   Next.js dev server (hot reload), demo sign-in enabled, metrics logged to the console
+# Local development: `docker compose up --watch` → http://localhost:3000
+# - app:   Next.js dev server, demo sign-in enabled, metrics logged to the console.
+#          Hot reload uses Compose Watch (files are synced into the container) instead of a bind mount:
+#          Docker Desktop on macOS/Windows doesn't reliably pass file events through bind mounts, so Turbopack
+#          would miss changes (see node_modules/next/dist/docs/app/guides/local-development.md).
 # - mongo: MongoDB 8 (same driver path as Atlas in production), data kept in a named volume
 # Optional: put AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET in .env.local to try real Google sign-in.
 name: globetrotted
@@ -23,11 +26,21 @@ services:
       AUTH_URL: http://localhost:3000
       AUTH_TRUST_HOST: "true"
       TELEMETRY_EXPORTER: console
-      WATCHPACK_POLLING: "true"
-    volumes:
-      - .:/app
-      - node_modules:/app/node_modules # keep the container's Linux deps
-      - next_cache:/app/.next
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          ignore:
+            - node_modules/
+            - .next/
+            - .git/
+            - ops/
+            - scripts/qa/
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: package-lock.json
     depends_on:
       mongo:
         condition: service_healthy
@@ -45,6 +58,4 @@ services:
       retries: 20
 
 volumes:
-  node_modules:
-  next_cache:
   mongo_data:

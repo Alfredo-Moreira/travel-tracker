@@ -7,7 +7,7 @@ same way / different way / one way) → render a Google-Earth-style globe video 
 
 ## Commands
 
-- `docker compose up --build` — the local stack: app (hot reload, demo sign-in, console metrics) + MongoDB 8 → http://localhost:3000
+- `docker compose up --build --watch` — the local stack: app (hot reload via Compose Watch, demo sign-in, console metrics) + MongoDB 8 → http://localhost:3000
 - `npm run dev:demo` — without Docker: demo sign-in + in-memory store
 - `npm run typecheck` · `npm run lint` · `npm test` · `npm run build` — run all four before committing
 - `npm run cities` — rebuild `src/data/cities.json` from `all-the-cities`

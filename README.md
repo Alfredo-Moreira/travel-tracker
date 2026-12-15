@@ -28,16 +28,17 @@ Google-Earth-style globe video of your year for Instagram Reels and TikTok.
 ## Run locally (Docker)
 
 ```bash
-docker compose up --build        # first run installs deps in the image (~1–2 min)
-open http://localhost:3000       # → "Try the local demo account"
+docker compose up --build --watch   # first run installs deps in the image (~1–2 min)
+open http://localhost:3000          # → "Try the local demo account"
 ```
 
-- **app** — Next.js dev server with hot reload (your folder is mounted), demo sign-in on, metrics printed to the
+- **app** — Next.js dev server with hot reload (`--watch` syncs your edits and `git pull`s into the container;
+  without `--watch` the container keeps the code it was built with), demo sign-in on, metrics printed to the
   console as `[metric] globetrotted.trips.saved +1 kind=create …` (`docker compose logs -f app`).
 - **mongo** — MongoDB 8 on `localhost:27017` (open it in Compass); data persists in the `mongo_data` volume.
 - Real Google sign-in locally: put `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` in `.env.local` and add
   `http://localhost:3000/api/auth/callback/google` to the OAuth client.
-- After changing `package.json`: `docker compose up --build` (or `docker compose down -v` to reset everything, data included).
+- `package.json` changes rebuild the image automatically while watching. `docker compose down -v` resets everything, data included.
 
 Without Docker: `npm install && cp .env.example .env.local && npm run dev:demo` (in-memory store when `MONGODB_URI` is empty).
 
