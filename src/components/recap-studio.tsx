@@ -260,6 +260,12 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
               <DownloadIcon /> Save video
             </a>
           </div>
+          <p className="text-center text-sm text-mist">
+            Enjoyed your recap?{" "}
+            <a href="/support-the-engineer" className="font-semibold text-amber underline-offset-4 hover:underline">
+              Support the engineer
+            </a>
+          </p>
           <button
             onClick={() => {
               engineRef.current?.renderFrame(previewTime(plan));

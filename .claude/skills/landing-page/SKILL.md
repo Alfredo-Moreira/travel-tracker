@@ -20,7 +20,15 @@ description: Work on the public landing page — the live demo globe with sample
    Items come from `tickerItems()` in `page.tsx`, built from `store().getTotals()` (`site_totals` in Mongo:
    travelers, trips, km, countries, videos and `byMode.{plane,car,train,boat}.{legs,km}`), zeros skipped. Hidden when
    there are no travelers yet.
-5. How-it-works tiles and the privacy line.
+5. How-it-works tiles, the privacy line and the footer link to **Support the engineer**.
+
+## Support the engineer (`/support-the-engineer`)
+
+Static page modelled on the Badiu Games "Support the creator" page (numbered ways to help, what support pays for,
+what never changes). Facts and links live in `src/lib/creator.ts` (keep in step with the badiugames repo's
+`src/data/site.ts` founder entry). The photo shows when `public/brand/creator.jpg` exists (initials otherwise);
+coffee links show only when `creator.tips` is filled. Also linked from Profile and the recap "video ready" screen.
+Don't link domains that aren't live yet.
 
 ## Rules
 

@@ -1,5 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
+import Link from "next/link";
 import { signOutAction } from "@/app/actions";
+import { ChevronRight } from "@/components/icons";
 import { HomeForm } from "@/components/home-form";
 import { UnitsToggle } from "@/components/units-toggle";
 import { requireUser } from "@/lib/dal";
@@ -34,6 +36,17 @@ export default async function Profile() {
         <UnitsToggle units={user.units} />
         <p className="mt-2 text-xs text-mist">Used on your trips and in your recap videos.</p>
       </section>
+
+      <Link
+        href="/support-the-engineer"
+        className="flex items-center justify-between rounded-2xl border border-amber/40 bg-amber/10 px-4 py-4"
+      >
+        <span>
+          <span className="block font-semibold text-white">Support the engineer</span>
+          <span className="block text-xs text-mist">Globetrotted is made by one person</span>
+        </span>
+        <ChevronRight className="text-amber" />
+      </Link>
 
       <form action={signOutAction}>
         <button className="h-12 w-full rounded-2xl border border-line text-fog">Sign out</button>

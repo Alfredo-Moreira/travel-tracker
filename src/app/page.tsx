@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { demoLoginEnabled } from "@/auth";
 import { signInDemo, signInWithGoogle } from "@/app/actions";
@@ -85,7 +86,15 @@ export default async function Landing() {
         </li>
       </ol>
 
-      <p className="mt-8 mb-2 text-center text-[11px] text-mist">Free. Your trips are private to you.</p>
+      <footer className="mt-8 mb-2 space-y-2 text-center text-[11px] text-mist">
+        <p>Free. Your trips are private to you.</p>
+        <p>
+          Made by one person ·{" "}
+          <Link href="/support-the-engineer" className="font-semibold text-fog underline underline-offset-4">
+            Support the engineer
+          </Link>
+        </p>
+      </footer>
     </main>
   );
 }
