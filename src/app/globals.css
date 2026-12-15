@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/* Globetrotted brand: night-sky navy, with route colors taken from the recap video. */
+@theme {
+  --color-night: #070b16;
+  --color-ink: #0e1527;
+  --color-ink-2: #151e35;
+  --color-ink-3: #1d2846;
+  --color-line: #26324f;
+  --color-mist: #8c9bbe;
+  --color-fog: #c8d2ea;
+  --color-amber: #ffc74d;
+  --color-cyan: #59ebff;
+  --color-coral: #ff5a6a;
+  --color-violet: #b49cff;
+  --color-mint: #3ddc97;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-poppins), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 1.25rem;
+  --shadow-glow: 0 0 0 1px rgb(255 199 77 / 0.35), 0 8px 30px -8px rgb(255 199 77 / 0.45);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-night text-fog font-sans antialiased;
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 2px;
+  }
+}
+
+@utility safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+@utility safe-top {
+  padding-top: max(env(safe-area-inset-top), 0.5rem);
+}
+
+/* Soft starfield used behind app screens. */
+.starfield {
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, rgb(255 255 255 / 0.5), transparent 60%),
+    radial-gradient(1px 1px at 72% 8%, rgb(255 255 255 / 0.35), transparent 60%),
+    radial-gradient(1.5px 1.5px at 88% 42%, rgb(255 255 255 / 0.4), transparent 60%),
+    radial-gradient(1px 1px at 33% 64%, rgb(255 255 255 / 0.3), transparent 60%),
+    radial-gradient(1px 1px at 55% 88%, rgb(255 255 255 / 0.35), transparent 60%),
+    radial-gradient(900px 500px at 50% -10%, rgb(59 123 255 / 0.18), transparent 70%);
+}

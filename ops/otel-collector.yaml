@@ -1,0 +1,41 @@
+# OpenTelemetry Collector for Globetrotted metrics (runs on the NAS, reached through a Cloudflare Tunnel).
+# Vercel → https://otel.<your-domain>/v1/metrics (OTLP/HTTP) → this collector → Prometheus scrape :8889
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  # Shared secret so only your app can push. Set OTEL_INGEST_TOKEN in ops/.env and the same value in
+  # Vercel as OTEL_EXPORTER_OTLP_HEADERS="authorization=Bearer <token>".
+  bearertokenauth:
+    token: ${env:OTEL_INGEST_TOKEN}
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        auth:
+          authenticator: bearertokenauth
+
+processors:
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 256
+  batch: {}
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    # Keep names predictable for the dashboard: globetrotted.trips.saved → globetrotted_trips_saved
+    add_metric_suffixes: false
+    # Serverless instances come and go; drop their series a while after they stop reporting.
+    metric_expiration: 30m
+    resource_to_telemetry_conversion:
+      enabled: false
+
+service:
+  extensions: [health_check, bearertokenauth]
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]
