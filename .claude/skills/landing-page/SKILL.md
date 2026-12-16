@@ -24,11 +24,12 @@ description: Work on the public landing page — the live demo globe with sample
 
 ## Support the engineer (`/support-the-engineer`)
 
-Static page modelled on the Badiu Games "Support the creator" page (numbered ways to help, what support pays for,
-what never changes). Facts and links live in `src/lib/creator.ts` (keep in step with the badiugames repo's
-`src/data/site.ts` founder entry). The photo shows when `public/brand/creator.jpg` exists (initials otherwise);
-coffee links show only when `creator.tips` is filled. Also linked from Profile and the recap "video ready" screen.
-Don't link domains that aren't live yet.
+Static page: intro, then Alfredo's profile card (photo, short bio, **Buy me a coffee**: a line on what it pays for and
+one big button per service, then a small "Visit my portfolio" pill), then three numbered ways to help.
+Facts, photo and coffee handles live in `src/lib/creator.ts`, mirroring the Ouril repo
+(`apps/web/src/content/developer.ts`): PayPal / Venmo / Cash App links pre-fill `amountUsd`, Zelle shows the address
+with a copy button (`components/coffee-options.tsx`). An empty handle hides that option. The photo is
+`public/brand/creator.jpg` (initials if missing). Linked from the landing footer, Profile and the recap "video ready" screen.
 
 ## Rules
 

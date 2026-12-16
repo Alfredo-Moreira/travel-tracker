@@ -3,12 +3,13 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import Link from "next/link";
 import { Wordmark } from "@/components/brand";
+import { CoffeeOptions } from "@/components/coffee-options";
 import { ChevronLeft } from "@/components/icons";
 import { creator } from "@/lib/creator";
 
 export const metadata = {
   title: "Support the engineer",
-  description: `Globetrotted is built by one person, ${creator.name}. Here are the ways to help, most of them free.`,
+  description: `Globetrotted is built by one person, ${creator.name}. Here are the ways to help.`,
 };
 
 // Static page (no session): rendered at build time, when public/ is on disk.
@@ -22,11 +23,6 @@ const WAYS = [
   {
     title: "Tell a friend",
     body: "Know someone who travels a lot, or who always forgets where they went? Send them Globetrotted. It takes ten seconds to log a trip.",
-  },
-  {
-    title: "Tell me what to build",
-    body: "What you loved, what confused you, what broke. Every message is read by a person.",
-    link: { label: "Get in touch on my site", href: creator.portfolio.url },
   },
   {
     title: "Check out my other work",
@@ -56,10 +52,9 @@ export default function SupportTheEngineer() {
           Globetrotted is one person, {creator.name}, building in the evenings and on weekends. If your recap made you smile
           at a year well traveled, thank you. That&apos;s already the point.
         </p>
-        <p className="mt-3 leading-relaxed text-mist">If you&apos;d like to help keep it going, here&apos;s how. Most of it costs nothing.</p>
       </section>
 
-      {/* The engineer */}
+      {/* The engineer: who, buy me a coffee, portfolio */}
       <section aria-labelledby="who" className="mt-8 rounded-[var(--radius-card)] border border-line bg-ink p-5">
         <div className="flex items-center gap-4">
           {hasPhoto ? (
@@ -93,11 +88,21 @@ export default function SupportTheEngineer() {
           the University of Wyoming. For more than a decade I&apos;ve worked as an operations engineer, keeping large systems
           running calmly when things go wrong. Globetrotted is what I build after hours.
         </p>
+
+        <div className="mt-6 border-t border-line pt-5">
+          <h3 className="font-display text-lg font-bold text-white">☕ Buy me a coffee</h3>
+          <p className="mt-1 mb-4 text-[15px] leading-relaxed text-mist">
+            Globetrotted is free and has no ads. A coffee helps pay for the hosting, the database that keeps your trips safe and
+            the domain, and buys time to keep making the globe better.
+          </p>
+          <CoffeeOptions />
+        </div>
+
         <a
           href={creator.portfolio.url}
-          className="mt-4 flex h-12 items-center justify-center rounded-2xl bg-amber font-semibold text-night"
+          className="mx-auto mt-5 flex h-10 w-fit items-center rounded-full border border-line px-4 text-sm font-semibold text-fog"
         >
-          See my portfolio · {creator.portfolio.label}
+          Visit my portfolio · {creator.portfolio.label}
         </a>
       </section>
 
@@ -122,57 +127,6 @@ export default function SupportTheEngineer() {
         ))}
       </ol>
 
-      {creator.tips.length > 0 && (
-        <section aria-labelledby="coffee" className="mt-8">
-          <h2 id="coffee" className="font-display text-lg font-bold text-white">
-            Buy me a coffee
-          </h2>
-          <p className="mt-1 text-mist">These go straight to me. Entirely optional, and thank you.</p>
-          <ul className="mt-3 grid gap-2">
-            {creator.tips.map((t) => (
-              <li key={t.url}>
-                <a href={t.url} rel="noopener noreferrer" className="flex h-12 items-center justify-between rounded-2xl border border-line bg-ink px-4 text-white">
-                  <span className="font-semibold">{t.label}</span>
-                  <span className="text-sm text-mist">{t.handle}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="mt-10 space-y-6 text-[15px] leading-relaxed">
-        <div>
-          <h2 className="font-display text-lg font-bold text-white">What support pays for</h2>
-          <p className="mt-1 text-mist">
-            Hosting and the database that keep your trips safe, the domain, and the time to keep making the globe better: sharper
-            imagery, new vehicles, and smoother videos on older phones.
-          </p>
-        </div>
-        <div>
-          <h2 className="font-display text-lg font-bold text-white">What never changes</h2>
-          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-mist marker:text-amber">
-            <li>Making and downloading your recap video is free.</li>
-            <li>No ads, and your trips are never sold or shared.</li>
-            <li>The video is rendered on your own device. Nothing is uploaded.</li>
-            <li>Supporting or not changes nothing about how the app treats you.</li>
-          </ul>
-        </div>
-        <div>
-          <h2 className="font-display text-lg font-bold text-white">Other things I make</h2>
-          <ul className="mt-2 grid gap-2">
-            {creator.projects.map((p) => (
-              <li key={p.name}>
-                <a href={p.url} className="block rounded-2xl border border-line bg-ink px-4 py-3">
-                  <span className="block font-semibold text-white">{p.name}</span>
-                  <span className="block text-sm text-mist">{p.blurb}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-xs text-mist/70">Draft: Alfredo approves this text before the site goes live.</p>
-      </section>
     </main>
   );
 }
