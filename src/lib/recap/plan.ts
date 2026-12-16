@@ -41,7 +41,35 @@ export type Plan = {
   segs: Seg[];
   stats: YearStats;
   showTimeline: boolean;
+  /** Countries that light up on arrival — only for legs that cross a border. */
+  highlights: Highlight[];
 };
+
+/** A country glows from shortly before you arrive until shortly after you leave it. */
+export type Highlight = { country: string; t0: number; t1: number };
+
+function buildHighlights(legs: PlannedLeg[], duration: number): Highlight[] {
+  const out: Highlight[] = [];
+  legs.forEach((pl, i) => {
+    if (pl.leg.from.country === pl.leg.to.country) return; // travel within a country: no highlight
+    const next = legs[i + 1];
+    const t0 = pl.t0 + (pl.t1 - pl.t0) * 0.7;
+    const t1 = next ? next.t0 + Math.min(1.2, (next.t1 - next.t0) * 0.35) : Math.min(duration, pl.t1 + 2.5);
+    out.push({ country: pl.leg.to.country, t0, t1: Math.max(t1, t0 + 1.5) });
+  });
+  return out;
+}
+
+/** The country to highlight at time t (strongest one wins) and how strongly, 0–1. */
+export function highlightAt(plan: Plan, t: number): { country: string; alpha: number } | null {
+  let best: { country: string; alpha: number } | null = null;
+  for (const h of plan.highlights) {
+    if (t < h.t0 || t > h.t1) continue;
+    const a = smooth((t - h.t0) / 0.7) * (1 - smooth((t - (h.t1 - 0.8)) / 0.8));
+    if (!best || a > best.alpha) best = { country: h.country, alpha: a };
+  }
+  return best && best.alpha > 0.001 ? best : null;
+}
 
 const H_FULL = 4.4; // whole globe, portrait
 const H_NEAR = 0.26; // city close-up
@@ -154,6 +182,7 @@ export function buildPlan(opts: { year: number; trips: Trip[]; home: Place; show
 
   return {
     year, duration: t, home, legs: legs as PlannedLeg[], stops, segs, showTimeline,
+    highlights: buildHighlights(legs as PlannedLeg[], t),
     stats: yearStats(trips, home),
     trips: trips.map((tr, i) => ({ index: i, date: tr.date, title: tr.outbound.at(-1)?.to.name ?? "Trip" })),
   };

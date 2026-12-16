@@ -21,6 +21,11 @@ The video is rendered **in the browser** and must be **deterministic** (same tri
    offset that keeps the subject clear of the cards.
 3. `src/lib/recap/export.ts` — renders frame-by-frame at 30 fps into WebCodecs H.264 + `mp4-muxer`; falls back to
    real-time `MediaRecorder` capture. Reports to `/api/telemetry`.
+   **Country highlight:** `buildHighlights()` in `plan.ts` lights up the destination country only on legs that cross a
+   border (from 70% of the leg until ~1 s into the next leg); `highlightAt(plan, t)` gives the country and strength.
+   The engine draws that country from `public/geo/countries-50m.json` (Natural Earth 1:50m, ids = ISO alpha-2; rebuild
+   with `npm run countries`) into an equirectangular mask (red = fill, green = border) that the globe shader samples,
+   so the glow follows the curvature and is hidden on the far side.
 4. `src/components/recap-studio.tsx` — preview / export UI (client-only via `recap-studio-loader.tsx`).
 
 World frame matches three.js sphere UVs: `v3(lat, lon) = [cos φ cos λ, sin φ, −cos φ sin λ]` (y is north).

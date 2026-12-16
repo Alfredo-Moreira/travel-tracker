@@ -87,3 +87,25 @@ test("landing demo trips build finite, short plans", async () => {
   }
   assert.notEqual(pickDemo("europe").id, "europe");
 });
+
+test("country highlight: only when a leg crosses a border", async () => {
+  const { highlightAt } = await import("../src/lib/recap/plan");
+  const lyon = P(2996944, "Lyon", "FR", "84", 45.7485, 4.8467);
+  const trip: Trip = {
+    ...parisTrip,
+    outbound: [...parisTrip.outbound, { mode: "train", from: paris, to: lyon }],
+    inbound: [{ mode: "plane", from: lyon, to: denver }, { mode: "car", from: denver, to: cheyenne }],
+    returnMode: "different",
+  };
+  const plan = buildPlan({ year: 2026, trips: [trip], home: cheyenne, showTimeline: false });
+  // Cheyenne→Denver (US→US): none · Denver→Paris: FR · Paris→Lyon (FR→FR): none · Lyon→Denver: US · Denver→Cheyenne: none
+  assert.deepEqual(plan.highlights.map((h) => h.country), ["FR", "US"]);
+  const toParis = plan.legs[1];
+  assert.equal(highlightAt(plan, toParis.t0 + 0.1), null); // just took off: nothing yet
+  assert.equal(highlightAt(plan, toParis.t1 + 0.2)?.country, "FR"); // arriving in France
+  assert.ok(highlightAt(plan, toParis.t1 + 0.2)!.alpha > 0.5);
+  const drive = plan.legs[0];
+  assert.equal(highlightAt(plan, (drive.t0 + drive.t1) / 2), null); // domestic drive: no highlight
+  const toLyon = plan.legs[2];
+  assert.equal(highlightAt(plan, toLyon.t1 - 0.1), null); // France faded out during the domestic train ride
+});

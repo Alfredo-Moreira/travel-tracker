@@ -9,6 +9,7 @@ Google-Earth-style globe video of your year for Instagram Reels and TikTok.
 - **Organized by year.** Add everything at once in December or keep it up as you go.
 - **Optional timeline.** Dates are optional; turn the timeline on to order trips by date and show dates in the video.
 - **The video.** Rendered in the browser (WebGL + WebCodecs → H.264 MP4). Portrait 1080×1920 by default, or landscape 1920×1080. Nothing is uploaded.
+- **Country highlight**: when a leg crosses a border, the country you arrive in glows softly (trips within a country don't).
 - **Vehicle looks**: Realistic (shaded airliner with contrails, train cars that follow the track, ferry wake), Minimal badges, or Classic icons.
 - **Miles or kilometers**, distinct **countries** and **cities** per year.
 - **Landing page**: a sample trip plays live on the globe (one of three, at random), an animated plane/car/train/boat strip, and rotating site-wide totals (trips, countries, flights/drives/trains/boats and miles by each).
@@ -74,5 +75,5 @@ ops/                        collector, Prometheus, Grafana (+ dashboard) for the
 
 ## Credits
 
-Earth imagery: NASA Blue Marble (public domain) with Natural Earth shaded relief (public domain).
+Earth imagery: NASA Blue Marble (public domain) with Natural Earth shaded relief (public domain). Country borders: Natural Earth (public domain) via `world-atlas`.
 City data: GeoNames (CC BY 4.0) via `all-the-cities`. Fonts: Poppins and Inter (SIL OFL 1.1).

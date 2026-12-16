@@ -3,7 +3,8 @@ import { countryName, formatDistance, MODE_META, placeSubLabel, samePlace } from
 import type { Units, VehicleStyle, VideoFormat } from "../types";
 import { card, glowLine, pin, text, type Fonts } from "./draw";
 import { clamp, cross, dot, mulberry32, norm, scale, smooth, sub, v3, type V3 } from "./math";
-import { frameState, pointAt, type Plan, type PlannedLeg } from "./plan";
+import { frameState, highlightAt, pointAt, type Plan, type PlannedLeg } from "./plan";
+import type { Topology, GeometryCollection } from "topojson-specification";
 import { drawVehicle, planeShadow, trainCar } from "./vehicles";
 
 export const SIZES: Record<VideoFormat, { w: number; h: number; vfov: number }> = {
@@ -23,6 +24,7 @@ const VERT = /* glsl */ `
   }`;
 const FRAG = /* glsl */ `
   uniform sampler2D map; uniform vec3 sunDir;
+  uniform sampler2D hl; uniform float hlA; // country highlight mask: r = fill, g = border
   varying vec2 vUv; varying vec3 vN; varying vec3 vView;
   void main() {
     vec3 c = texture2D(map, vUv).rgb;
@@ -31,6 +33,9 @@ const FRAG = /* glsl */ `
     float shade = (0.58 + 0.5 * lam) * (0.38 + 0.62 * pow(mu, 0.35));
     float haze = pow(1.0 - mu, 2.2);
     c = c * shade;
+    vec2 m = texture2D(hl, vUv).rg;
+    c = mix(c, c * 1.15 + vec3(0.16, 0.12, 0.04), m.r * hlA * 0.7);
+    c += vec3(1.0, 0.8, 0.35) * m.g * hlA * 0.45;
     c = mix(c, vec3(0.37, 0.69, 1.0), 0.55 * haze);
     gl_FragColor = vec4(c, 1.0);
   }`;
@@ -64,6 +69,9 @@ export class RecapEngine {
   private plan: Plan;
   private opts: EngineOptions;
   private disposed = false;
+  /** Country borders (alpha-2 ids) and the equirectangular mask the shader samples. */
+  private countries: Map<string, number[][][][]> | null = null;
+  private mask: { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; country: string | null } | null = null;
 
   constructor(plan: Plan, opts: EngineOptions) {
     this.plan = plan;
@@ -92,7 +100,12 @@ export class RecapEngine {
     if (h > w) this.camera.setViewOffset(w, h, 0, h * 0.07, w, h);
     else this.camera.setViewOffset(w, h, -w * 0.16, 0, w, h);
     this.earthMat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: null }, sunDir: { value: new THREE.Vector3(0, 0, 1) } },
+      uniforms: {
+        map: { value: null },
+        sunDir: { value: new THREE.Vector3(0, 0, 1) },
+        hl: { value: blankTexture() },
+        hlA: { value: 0 },
+      },
       vertexShader: VERT,
       fragmentShader: FRAG,
     });
@@ -140,12 +153,75 @@ export class RecapEngine {
       document.fonts.load(`400 40px ${this.opts.fonts.body}`),
     ]).catch(() => undefined);
     // warm up shaders / upload texture
+    await this.loadCountries();
     this.renderFrame(0);
+  }
+
+  /** Borders for the arrival highlight. Optional: without them the video simply has no highlight. */
+  private async loadCountries() {
+    try {
+      const [{ feature }, res] = await Promise.all([import("topojson-client"), fetch("/geo/countries-50m.json")]);
+      if (!res.ok) return;
+      const topo = (await res.json()) as Topology<{ countries: GeometryCollection }>;
+      const fc = feature(topo, topo.objects.countries);
+      const map = new Map<string, number[][][][]>();
+      for (const f of fc.features) {
+        const g = f.geometry;
+        const polys = g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : [];
+        const id = String(f.id);
+        map.set(id, [...(map.get(id) ?? []), ...(polys as number[][][][])]);
+      }
+      this.countries = map;
+      const size = Math.min(this.renderer.capabilities.maxTextureSize, (this.opts.scale ?? 1) < 0.75 ? 2048 : 4096);
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size / 2;
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.NoColorSpace;
+      tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      this.mask = { canvas, tex, country: null };
+      this.earthMat.uniforms.hl.value = tex;
+    } catch {
+      this.countries = null;
+    }
+  }
+
+  /** Redraw the mask for one country: red = filled shape, green = a thin border line for the glow. */
+  private drawMask(country: string) {
+    const mask = this.mask!;
+    const { canvas } = mask;
+    const ctx = canvas.getContext("2d")!;
+    const W = canvas.width, H = canvas.height;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, W, H);
+    const polys = this.countries?.get(country) ?? [];
+    ctx.beginPath();
+    for (const poly of polys)
+      for (const ring of poly) {
+        ring.forEach(([lon, lat], i) => {
+          const x = ((lon + 180) / 360) * W, y = ((90 - lat) / 180) * H;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+      }
+    ctx.fillStyle = "#ff0000";
+    ctx.fill("evenodd");
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = "#00ff00";
+    ctx.lineWidth = Math.max(0.75, W / 5200);
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    mask.country = country;
+    mask.tex.needsUpdate = true;
   }
 
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.mask?.tex.dispose();
+    (this.earthMat.uniforms.map.value as THREE.Texture | null)?.dispose();
     this.renderer.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -159,6 +235,9 @@ export class RecapEngine {
   renderFrame(t: number) {
     const { W, H, ctx, plan } = this;
     const fs = frameState(plan, t);
+    const hl = this.countries ? highlightAt(plan, t) : null;
+    if (hl && this.mask && this.mask.country !== hl.country) this.drawMask(hl.country);
+    this.earthMat.uniforms.hlA.value = hl ? hl.alpha : 0;
     const { tgt, h } = fs.cam;
     const camPos = scale(norm(tgt), 1 + h);
     const north: V3 = [0, 1, 0];
@@ -519,4 +598,10 @@ function stars() {
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   return new THREE.Points(g, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
+}
+
+function blankTexture() {
+  const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
 }
