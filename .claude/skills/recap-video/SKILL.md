@@ -22,7 +22,8 @@ The video is rendered **in the browser** and must be **deterministic** (same tri
 3. `src/lib/recap/export.ts` — renders frame-by-frame at 30 fps into WebCodecs H.264 + `mp4-muxer`; falls back to
    real-time `MediaRecorder` capture. Reports to `/api/telemetry`.
    **Country highlight:** `buildHighlights()` in `plan.ts` lights up the destination country only on legs that cross a
-   border (from 70% of the leg until ~1 s into the next leg); `highlightAt(plan, t)` gives the country and strength.
+   border, as a brief glow: it rises over the last ~0.9 s of the leg, peaks on arrival and is gone ~1 s later.
+   `highlightAt(plan, t)` gives the country and strength.
    The engine draws that country from `public/geo/countries-50m.json` (Natural Earth 1:50m, ids = ISO alpha-2; rebuild
    with `npm run countries`) into an equirectangular mask (red = fill, green = border) that the globe shader samples,
    so the glow follows the curvature and is hidden on the far side.

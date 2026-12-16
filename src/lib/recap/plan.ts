@@ -45,18 +45,16 @@ export type Plan = {
   highlights: Highlight[];
 };
 
-/** A country glows from shortly before you arrive until shortly after you leave it. */
+/** A brief glow as you enter a new country: rises on approach, peaks on arrival, fades right after. */
 export type Highlight = { country: string; t0: number; t1: number };
 
 function buildHighlights(legs: PlannedLeg[], duration: number): Highlight[] {
   const out: Highlight[] = [];
-  legs.forEach((pl, i) => {
-    if (pl.leg.from.country === pl.leg.to.country) return; // travel within a country: no highlight
-    const next = legs[i + 1];
-    const t0 = pl.t0 + (pl.t1 - pl.t0) * 0.7;
-    const t1 = next ? next.t0 + Math.min(1.2, (next.t1 - next.t0) * 0.35) : Math.min(duration, pl.t1 + 2.5);
-    out.push({ country: pl.leg.to.country, t0, t1: Math.max(t1, t0 + 1.5) });
-  });
+  for (const pl of legs) {
+    if (pl.leg.from.country === pl.leg.to.country) continue; // travel within a country: no highlight
+    const t0 = Math.max(pl.t0, pl.t1 - 0.9);
+    out.push({ country: pl.leg.to.country, t0, t1: Math.min(duration, pl.t1 + 1.1) });
+  }
   return out;
 }
 

@@ -102,10 +102,11 @@ test("country highlight: only when a leg crosses a border", async () => {
   assert.deepEqual(plan.highlights.map((h) => h.country), ["FR", "US"]);
   const toParis = plan.legs[1];
   assert.equal(highlightAt(plan, toParis.t0 + 0.1), null); // just took off: nothing yet
-  assert.equal(highlightAt(plan, toParis.t1 + 0.2)?.country, "FR"); // arriving in France
-  assert.ok(highlightAt(plan, toParis.t1 + 0.2)!.alpha > 0.5);
+  assert.equal(highlightAt(plan, toParis.t1)?.country, "FR"); // entering France
+  assert.ok(highlightAt(plan, toParis.t1)!.alpha > 0.5);
+  assert.equal(highlightAt(plan, toParis.t1 + 1.2), null); // a brief glow, not lit for the whole stay
   const drive = plan.legs[0];
   assert.equal(highlightAt(plan, (drive.t0 + drive.t1) / 2), null); // domestic drive: no highlight
   const toLyon = plan.legs[2];
-  assert.equal(highlightAt(plan, toLyon.t1 - 0.1), null); // France faded out during the domestic train ride
+  assert.equal(highlightAt(plan, (toLyon.t0 + toLyon.t1) / 2), null); // domestic train ride: nothing
 });
