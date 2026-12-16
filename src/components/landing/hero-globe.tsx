@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState } from "react";
 import { inter, poppins } from "@/app/fonts";
+import { randomCarColor } from "@/lib/types";
 
 /**
  * Plays one of the sample trips on the real recap engine (at half resolution), then another, forever.
@@ -35,6 +36,7 @@ export function HeroGlobe() {
         format: "portrait",
         units: "mi",
         vehicleStyle: "realistic",
+        carColor: randomCarColor(),
         scale: 0.5,
         textureUrl: "/earth/earth-4k.jpg",
         fonts: { display: poppins.style.fontFamily, body: inter.style.fontFamily },
@@ -61,6 +63,7 @@ export function HeroGlobe() {
           if (t > engine.duration) {
             demo = pickDemo(demo.id);
             engine.setPlan(planFor(demo));
+            engine.setCarColor(randomCarColor());
             setCaption(demo.caption);
             t = 0;
           }

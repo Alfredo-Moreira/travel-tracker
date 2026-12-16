@@ -17,7 +17,7 @@ All persistence goes through the `Store` interface (`src/lib/store/types.ts`), i
 
 | Collection | Shape | Notes |
 |---|---|---|
-| `users` | `_id` (uuid), `sub` (`google:<sub>`), email, name, image, `home: Place \| null`, `units: "mi" \| "km"` | unique index on `sub`; upserted in the Auth.js `jwt` callback |
+| `users` | `_id` (uuid), `sub` (`google:<sub>`), email, name, image, `home: Place \| null`, `units: "mi" \| "km"`, `carColor` | unique index on `sub`; upserted in the Auth.js `jwt` callback; `carColor` is picked at random on insert (`$setOnInsert`) and never changed — older docs fall back to `carColorFor(_id)` |
 | `trips` | `_id`, `userId`, `year`, `position`, `date?`, `outbound: Leg[]`, `inbound: Leg[]`, `returnMode` | index `{userId, year, position}`; legs embed full `Place` snapshots |
 | `years` | `_id = "<userId>:<year>"`, `showTimeline`, `format`, `vehicleStyle` | defaults in `DEFAULT_YEAR_SETTINGS` (timeline off, portrait, realistic) |
 | `site_totals` | `_id = "site"`, travelers, trips, legs, km, videos, `countries: string[]`, `byMode.<mode>.{legs,km}` | public counters on the landing page (rotating ticker) |

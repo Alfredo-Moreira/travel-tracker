@@ -17,6 +17,13 @@ Users pick a look per year in the recap studio ("Vehicle look"); it is saved as 
 | `src/lib/recap/engine.ts` → `drawMoving()` | placement + effects: on-screen `SIZE` table per look/mode, plane contrails, boat foam + V-wake, realistic train = locomotive + 2 cars that follow the projected track |
 | `src/components/recap-studio.tsx` | picker with live `StylePreview` tiles; `pickStyle` swaps the look on the running engine (`engine.setVehicleStyle`) without rebuilding |
 
+## Car colors
+
+Each user's car has one of 8 common colors (`CAR_COLOR_IDS` in `types.ts`: white, black, silver, gray, blue, red,
+green, beige), chosen at random when the account is created and then kept (`UserProfile.carColor`). Paint, glass and
+outline per color live in `CAR_PAINT` (`vehicles.ts`); realistic and classic cars use it, minimal badges don't. The
+landing demo picks a random color per sample trip. Keep the palette to everyday car colors.
+
 ## Drawing conventions
 
 - Top-down, **nose toward +x**, centred on (0,0). Draw in a 30-unit box: the caller scales by `size / 30`, so `size`

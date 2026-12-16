@@ -1,4 +1,4 @@
-import { DEFAULT_YEAR_SETTINGS, emptyModeTotals, MODES, type SiteTotals, type Trip, type UserProfile, type YearSettings } from "../types";
+import { DEFAULT_YEAR_SETTINGS, emptyModeTotals, MODES, randomCarColor, type SiteTotals, type Trip, type UserProfile, type YearSettings } from "../types";
 import type { Store, TotalsDelta, TripInput } from "./types";
 
 /** In-process store for local development without MongoDB. Data resets when the server restarts. */
@@ -31,7 +31,7 @@ export const memoryStore: Store = {
       Object.assign(existing, { email, name, image });
       return { user: strip<UserProfile>(existing), created: false };
     }
-    const u = { id: crypto.randomUUID(), sub, email, name, image, home: null, units: "mi" as const };
+    const u = { id: crypto.randomUUID(), sub, email, name, image, home: null, units: "mi" as const, carColor: randomCarColor() };
     db.users.set(u.id, u);
     return { user: strip<UserProfile>(u), created: true };
   },

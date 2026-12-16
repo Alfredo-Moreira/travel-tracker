@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { countryName, formatDistance, MODE_META, placeSubLabel, samePlace } from "../geo";
-import type { Units, VehicleStyle, VideoFormat } from "../types";
+import type { CarColor, Units, VehicleStyle, VideoFormat } from "../types";
 import { card, glowLine, pin, text, type Fonts } from "./draw";
 import { clamp, cross, dot, mulberry32, norm, scale, smooth, sub, v3, type V3 } from "./math";
 import { frameState, highlightAt, pointAt, type Plan, type PlannedLeg } from "./plan";
@@ -52,6 +52,8 @@ export type EngineOptions = {
   units: Units;
   fonts: Fonts;
   vehicleStyle?: VehicleStyle;
+  /** The user's car color (picked at random once, then kept). */
+  carColor?: CarColor;
   /** Render-resolution factor (1 = full 1080p export). The landing-page demo uses ~0.5. */
   scale?: number;
   textureUrl?: string;
@@ -133,6 +135,10 @@ export class RecapEngine {
   /** Swap in another plan without reloading textures (used by the landing-page demo loop). */
   setPlan(plan: Plan) {
     this.plan = plan;
+  }
+
+  setCarColor(carColor: CarColor) {
+    this.opts = { ...this.opts, carColor };
   }
 
   setVehicleStyle(style: VehicleStyle) {
@@ -448,7 +454,7 @@ export class RecapEngine {
       return;
     }
 
-    drawVehicle(ctx, style, mode, x, y, ang, SIZE);
+    drawVehicle(ctx, style, mode, x, y, ang, SIZE, this.opts.carColor);
   }
 
   // ------------------------------------------------------------------ HUD / cards

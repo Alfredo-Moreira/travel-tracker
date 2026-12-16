@@ -4,7 +4,19 @@
  * engine from the route itself; see engine.ts → drawVehicle.
  */
 import { MODE_META } from "../geo";
-import type { Mode, VehicleStyle } from "../types";
+import type { CarColor, Mode, VehicleStyle } from "../types";
+
+/** Paint for each car color: [highlight, body, shadow, glass]. Light cars get darker glass for contrast. */
+export const CAR_PAINT: Record<CarColor, { label: string; paint: [string, string, string]; glass: string }> = {
+  white: { label: "White", paint: ["#ffffff", "#eef0f4", "#b7bdc9"], glass: "#1a2236" },
+  black: { label: "Black", paint: ["#5a606c", "#23262e", "#08090c"], glass: "#4a5a78" },
+  silver: { label: "Silver", paint: ["#f4f6f9", "#c9ced6", "#858d9b"], glass: "#1a2236" },
+  gray: { label: "Gray", paint: ["#a3a8b0", "#6e737c", "#3c4048"], glass: "#161c2c" },
+  blue: { label: "Blue", paint: ["#6b98f2", "#2a5bd7", "#16348a"], glass: "#141b2c" },
+  red: { label: "Red", paint: ["#ff6b74", "#e8323f", "#a8161f"], glass: "#1a2236" },
+  green: { label: "Green", paint: ["#5c9a72", "#2e6142", "#173826"], glass: "#141b2c" },
+  beige: { label: "Beige", paint: ["#f1e6cc", "#d3c29b", "#9b8862"], glass: "#1a2236" },
+};
 
 type C = CanvasRenderingContext2D;
 
@@ -14,7 +26,9 @@ export const VEHICLE_STYLES: { id: VehicleStyle; label: string; hint: string }[]
   { id: "classic", label: "Classic", hint: "Flat icons" },
 ];
 
-export function drawVehicle(ctx: C, style: VehicleStyle, mode: Mode, x: number, y: number, angle: number, size: number) {
+export function drawVehicle(
+  ctx: C, style: VehicleStyle, mode: Mode, x: number, y: number, angle: number, size: number, carColor: CarColor = "red",
+) {
   ctx.save();
   ctx.translate(x, y);
   if (style === "minimal") {
@@ -23,8 +37,8 @@ export function drawVehicle(ctx: C, style: VehicleStyle, mode: Mode, x: number, 
     ctx.rotate(angle);
     const s = size / 30;
     ctx.scale(s, s);
-    if (style === "realistic") realistic(ctx, mode);
-    else classic(ctx, mode);
+    if (style === "realistic") realistic(ctx, mode, carColor);
+    else classic(ctx, mode, carColor);
   }
   ctx.restore();
 }
@@ -90,9 +104,9 @@ export function trainCar(ctx: C, x: number, y: number, angle: number, size: numb
 
 // ------------------------------------------------------------------ realistic
 
-function realistic(ctx: C, mode: Mode) {
+function realistic(ctx: C, mode: Mode, carColor: CarColor) {
   if (mode === "plane") return airliner(ctx);
-  if (mode === "car") return car(ctx);
+  if (mode === "car") return car(ctx, CAR_PAINT[carColor]);
   if (mode === "train") return trainCar(ctx, 0, 0, 0, 30, true);
   return ferry(ctx);
 }
@@ -160,7 +174,7 @@ function airliner(ctx: C) {
   glow(ctx, -5.4, 16, 2.6, "rgba(70,255,140,.9)");
 }
 
-function car(ctx: C) {
+function car(ctx: C, { paint, glass }: (typeof CAR_PAINT)[CarColor]) {
   // headlight beams
   for (const sy of [-1, 1]) {
     const g = ctx.createRadialGradient(15, sy * 4.5, 0, 15, sy * 4.5, 16);
@@ -178,14 +192,18 @@ function car(ctx: C) {
   rr(ctx, -14, -7, 30, 16, 5);
   ctx.fill();
   const g = ctx.createLinearGradient(0, -8, 0, 8);
-  g.addColorStop(0, "#ff6b74");
-  g.addColorStop(0.5, "#e8323f");
-  g.addColorStop(1, "#a8161f");
+  g.addColorStop(0, paint[0]);
+  g.addColorStop(0.5, paint[1]);
+  g.addColorStop(1, paint[2]);
   ctx.fillStyle = g;
   rr(ctx, -15, -8, 30, 16, 5.5);
   ctx.fill();
+  // thin dark outline so white/silver cars still read on snow and desert
+  ctx.strokeStyle = "rgba(10,14,24,.55)";
+  ctx.lineWidth = 0.7;
+  ctx.stroke();
   // glass
-  ctx.fillStyle = "#1a2236";
+  ctx.fillStyle = glass;
   ctx.beginPath();
   ctx.moveTo(2, -6); ctx.lineTo(7.5, -5.2); ctx.lineTo(7.5, 5.2); ctx.lineTo(2, 6); ctx.closePath(); ctx.fill();
   ctx.beginPath();
@@ -198,7 +216,7 @@ function car(ctx: C) {
   rr(ctx, -6, -5.6, 8, 11.2, 2);
   ctx.fill();
   // mirrors, lights
-  ctx.fillStyle = "#b5141e";
+  ctx.fillStyle = paint[2];
   ctx.fillRect(2.5, -9.2, 2, 1.6);
   ctx.fillRect(2.5, 7.6, 2, 1.6);
   ctx.fillStyle = "#fff6c8";
@@ -295,7 +313,7 @@ function badge(ctx: C, mode: Mode, angle: number, size: number) {
 
 // ------------------------------------------------------------------ classic (original flat icons)
 
-function classic(ctx: C, mode: Mode) {
+function classic(ctx: C, mode: Mode, carColor: CarColor) {
   const col = MODE_META[mode].color;
   if (mode !== "plane") {
     ctx.globalAlpha = 0.28;
@@ -318,7 +336,8 @@ function classic(ctx: C, mode: Mode) {
     ctx.fill();
   } else if (mode === "car") {
     ctx.fillStyle = "rgba(0,0,0,.5)"; rr(ctx, -15, -8, 31, 18, 6); ctx.fill();
-    ctx.fillStyle = "#f2404d"; rr(ctx, -15, -9, 30, 18, 6); ctx.fill();
+    ctx.fillStyle = CAR_PAINT[carColor].paint[1]; rr(ctx, -15, -9, 30, 18, 6); ctx.fill();
+    ctx.strokeStyle = "rgba(10,14,24,.55)"; ctx.lineWidth = 0.8; ctx.stroke();
     ctx.fillStyle = "#1e2840"; rr(ctx, 2, -7, 7, 14, 2.5); ctx.fill(); rr(ctx, -11, -6.5, 5, 13, 2); ctx.fill();
   } else if (mode === "train") {
     ctx.fillStyle = "rgba(0,0,0,.5)"; rr(ctx, -22, -6, 45, 13, 5); ctx.fill();

@@ -32,7 +32,7 @@ export default async function RecapPage({ params }: PageProps<"/y/[year]/recap">
           </Link>
         </div>
       ) : (
-        <RecapStudioLoader year={year} trips={trips} home={user.home} units={user.units} settings={settings} />
+        <RecapStudioLoader year={year} trips={trips} home={user.home} units={user.units} settings={settings} carColor={user.carColor} />
       )}
     </main>
   );

@@ -7,7 +7,7 @@ import { RecapEngine } from "@/lib/recap/engine";
 import { exportVideo, type ExportResult } from "@/lib/recap/export";
 import { buildPlan } from "@/lib/recap/plan";
 import { drawVehicle, VEHICLE_STYLES } from "@/lib/recap/vehicles";
-import type { Mode, Place, Trip, Units, VehicleStyle, VideoFormat, YearSettings } from "@/lib/types";
+import type { CarColor, Mode, Place, Trip, Units, VehicleStyle, VideoFormat, YearSettings } from "@/lib/types";
 import { CalendarIcon, DownloadIcon, PlayIcon, ShareIcon } from "./icons";
 
 const track = (body: Record<string, unknown>) =>
@@ -15,7 +15,9 @@ const track = (body: Record<string, unknown>) =>
 
 type Phase = "loading" | "ready" | "playing" | "exporting" | "done" | "error";
 
-export function RecapStudio({ year, trips, home, units, settings }: { year: number; trips: Trip[]; home: Place; units: Units; settings: YearSettings }) {
+export function RecapStudio({
+  year, trips, home, units, settings, carColor,
+}: { year: number; trips: Trip[]; home: Place; units: Units; settings: YearSettings; carColor: CarColor }) {
   const [format, setFormat] = useState<VideoFormat>(settings.format);
   const [showTimeline, setShowTimeline] = useState(settings.showTimeline);
   const [vehicleStyle, setVehicleStyle] = useState<VehicleStyle>(settings.vehicleStyle);
@@ -36,7 +38,7 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
   useEffect(() => {
     let cancelled = false;
     const engine = new RecapEngine(plan, {
-      format, units, vehicleStyle,
+      format, units, vehicleStyle, carColor,
       fonts: { display: poppins.style.fontFamily, body: inter.style.fontFamily },
     });
     engine.canvas.className = "h-full w-full object-contain";
@@ -203,7 +205,7 @@ export function RecapStudio({ year, trips, home, units, settings }: { year: numb
               onClick={() => pickStyle(v.id)}
               className={`flex flex-col items-center gap-1 rounded-2xl border p-2 pb-3 ${vehicleStyle === v.id ? "border-amber bg-amber/10" : "border-line bg-ink"}`}
             >
-              <StylePreview style={v.id} />
+              <StylePreview style={v.id} carColor={carColor} />
               <span className={`text-sm font-semibold ${vehicleStyle === v.id ? "text-white" : "text-fog"}`}>{v.label}</span>
               <span className="text-[10px] leading-tight text-mist">{v.hint}</span>
             </button>
@@ -302,7 +304,7 @@ function previewTime(plan: ReturnType<typeof buildPlan>) {
 }
 
 const PREVIEW_MODES: Mode[] = ["plane", "car", "train", "boat"];
-function StylePreview({ style }: { style: VehicleStyle }) {
+function StylePreview({ style, carColor }: { style: VehicleStyle; carColor: CarColor }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -319,8 +321,8 @@ function StylePreview({ style }: { style: VehicleStyle }) {
     ctx.fillRect(0, 0, 104, 64);
     PREVIEW_MODES.forEach((m, i) => {
       const x = i % 2 === 0 ? 27 : 77, y = i < 2 ? 18 : 46;
-      drawVehicle(ctx, style, m, x, y, -0.35, m === "plane" ? 34 : 26);
+      drawVehicle(ctx, style, m, x, y, -0.35, m === "plane" ? 34 : 26, carColor);
     });
-  }, [style]);
+  }, [style, carColor]);
   return <canvas ref={ref} className="h-16 w-[104px] rounded-xl" aria-hidden />;
 }

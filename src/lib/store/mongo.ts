@@ -1,6 +1,6 @@
 import "server-only";
 import { MongoClient, type Collection, type Db } from "mongodb";
-import { DEFAULT_YEAR_SETTINGS, MODES, type ModeTotals, type SiteTotals, type Trip, type UserProfile, type YearSettings } from "../types";
+import { carColorFor, DEFAULT_YEAR_SETTINGS, MODES, randomCarColor, type ModeTotals, type SiteTotals, type Trip, type UserProfile, type YearSettings } from "../types";
 import type { Store, TotalsDelta, TripInput } from "./types";
 
 type UserDoc = Omit<UserProfile, "id"> & { _id: string; sub: string; createdAt: Date; lastLoginAt: Date };
@@ -33,7 +33,7 @@ const years = async () => (await getDb()).collection<YearDoc>("years");
 const totals = async () => (await getDb()).collection<TotalsDoc>("site_totals");
 
 function toUser(d: UserDoc): UserProfile {
-  return { id: d._id, email: d.email, name: d.name, image: d.image, home: d.home ?? null, units: d.units ?? "mi" };
+  return { id: d._id, email: d.email, name: d.name, image: d.image, home: d.home ?? null, units: d.units ?? "mi", carColor: d.carColor ?? carColorFor(d._id) };
 }
 function toTrip(d: TripDoc): Trip {
   return {
@@ -54,7 +54,7 @@ export const mongoStore: Store = {
       { sub },
       {
         $set: { email, name, image, lastLoginAt: now },
-        $setOnInsert: { _id: crypto.randomUUID(), sub, home: null, units: "mi", createdAt: now },
+        $setOnInsert: { _id: crypto.randomUUID(), sub, home: null, units: "mi", carColor: randomCarColor(), createdAt: now },
       },
       { upsert: true, returnDocument: "after", includeResultMetadata: true },
     );

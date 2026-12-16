@@ -110,3 +110,14 @@ test("country highlight: only when a leg crosses a border", async () => {
   const toLyon = plan.legs[2];
   assert.equal(highlightAt(plan, (toLyon.t0 + toLyon.t1) / 2), null); // domestic train ride: nothing
 });
+
+test("car colors: common colors only, random once, stable per account", async () => {
+  const { CAR_COLOR_IDS, carColorFor, randomCarColor } = await import("../src/lib/types");
+  const { CAR_PAINT } = await import("../src/lib/recap/vehicles");
+  assert.deepEqual([...CAR_COLOR_IDS].sort(), Object.keys(CAR_PAINT).sort());
+  assert.ok(CAR_COLOR_IDS.length >= 6 && CAR_COLOR_IDS.length <= 8);
+  for (let i = 0; i < 50; i++) assert.ok(CAR_COLOR_IDS.includes(randomCarColor()));
+  assert.equal(carColorFor("user-123"), carColorFor("user-123")); // same account → same color, every time
+  const spread = new Set(Array.from({ length: 200 }, (_, i) => carColorFor(`u${i}`)));
+  assert.ok(spread.size >= 6, `only ${spread.size} colors used`);
+});
